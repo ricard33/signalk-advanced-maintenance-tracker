@@ -1,3 +1,35 @@
+# v1.10.0
+
+Todoist sync, and tasks managed straight from an equipment's page.
+
+## Highlights
+
+- **Todoist sync.** Connect Todoist from the new **Settings** page (gear icon
+  in the header): paste your API token, then pick the destination project.
+  Tasks that become due soon or overdue are added there, one section per
+  equipment, with their due date and a higher priority once overdue. They are
+  updated as they change, and closed or deleted when the task is done or
+  removed here. Ticking a task off in Todoist logs the maintenance in the
+  tracker, dated when it was ticked off. Completions are checked every 5
+  minutes (configurable in the plugin settings); **Sync now** runs a sync at
+  once. Tasks and sections created by hand in Todoist are left alone. The
+  token is checked with Todoist when saved and never sent back to the browser.
+- **Tasks from the equipment page.** Logged in, an equipment's page now has
+  **New Task** / **New Todo** buttons — the form opens with that equipment and
+  its tags already filled in — and a pencil on each task row to edit it.
+
+## Smaller changes
+
+- On the task and equipment lists, the equipment and tag filter rows are
+  folded to a single line. A **+n** button at the end of the row shows the
+  rest; the selected filter always stays visible.
+
+## Known limits
+
+- A task ticked off in Todoist does not decrement linked stowage-mgmt stock
+  (that needs your SignalK session), and records the engine hours read when
+  the completion is picked up, not when it was ticked.
+
 # v1.9.1
 
 A fuller "Next up" list on the dashboard.
