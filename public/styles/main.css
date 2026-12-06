@@ -558,6 +558,40 @@ pre {
   margin-left: 6px;
 }
 
+/* A filter row folded to one line by default (ChipRow): label, chips, and a
+   "+N" toggle at the end when the chips need more than one line. */
+.chip-row {
+  display: flex;
+  align-items: baseline;
+}
+.chip-row > * {
+  margin-right: 6px;
+  margin-bottom: 4px;
+}
+.chip-row > *:last-child {
+  margin-right: 0;
+}
+.chip-row-list {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.chip-row-list > * {
+  margin-right: 6px;
+  margin-bottom: 4px;
+}
+.chip-row-list.folded {
+  overflow: hidden;
+}
+.chip-row-toggle {
+  flex: none;
+}
+.chip-row-toggle[aria-expanded='true'] .bi {
+  margin-left: 0;
+}
+
 /* ---- collapsible filter bar (§7.4) ---- */
 
 /* On phones the filter rows collapse behind this button; the toggle and the

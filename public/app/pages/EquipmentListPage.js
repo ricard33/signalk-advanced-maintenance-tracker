@@ -14,6 +14,7 @@ import { Pagination } from '../components/Pagination.js';
 import { EquipmentFormModal } from '../components/EquipmentFormModal.js';
 import { ConfirmModal } from '../components/ConfirmModal.js';
 import { FilterBar } from '../components/FilterBar.js';
+import { ChipRow } from '../components/ChipRow.js';
 import { toast } from '../lib/toasts.js';
 
 /** @typedef {import('../types.js').EquipmentDTO} EquipmentDTO */
@@ -198,22 +199,16 @@ export function EquipmentListPage() {
               activeChips=${activeChips}
               onClearAll=${clearFilters}
             >
-              <div class="chips" role="group" aria-labelledby="eq-tag-filter-label">
-                <span class="chips-label" id="eq-tag-filter-label">${tr('TAGS:')}</span>
-                ${tagList.map(
-                  (tag) => html`
-                    <button
-                      type="button"
-                      key=${tag.name}
-                      class=${'chip' + (selectedTags.indexOf(tag.name) !== -1 ? ' selected' : '')}
-                      aria-pressed=${selectedTags.indexOf(tag.name) !== -1}
-                      onClick=${() => selectTag(tag.name)}
-                    >
-                      ${tag.name}
-                    </button>
-                  `,
-                )}
-              </div>
+              <${ChipRow}
+                id="eq-tag-filter"
+                label=${tr('TAGS:')}
+                items=${tagList.map((tag) => ({
+                  key: tag.name,
+                  label: tag.name,
+                  selected: selectedTags.indexOf(tag.name) !== -1,
+                  onClick: () => selectTag(tag.name),
+                }))}
+              />
             <//>`
           : null
       }

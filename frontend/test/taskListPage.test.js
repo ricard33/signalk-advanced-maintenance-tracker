@@ -161,7 +161,9 @@ describe('TaskListPage (§7.4)', () => {
 
     // one chip per status, on their own labelled row below the tags
     await waitFor(() => expect(screen.getByText('Engines')).toBeTruthy());
-    const rows = Array.from(document.querySelectorAll('.chip-filters .chips'));
+    const rows = Array.from(
+      document.querySelectorAll('.chip-filters [role="group"]'),
+    );
     expect(
       rows.map((r) => r.querySelector('.chips-label').textContent),
     ).toEqual(['TAGS:', 'STATUS:']);

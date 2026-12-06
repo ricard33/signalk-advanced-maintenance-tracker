@@ -20,6 +20,7 @@ import { StatusBadge } from '../components/StatusBadge.js';
 import { StockBadge } from '../components/StockBadge.js';
 import { FilterBar } from '../components/FilterBar.js';
 import { TaskFormModal } from '../components/TaskFormModal.js';
+import { ChipRow } from '../components/ChipRow.js';
 import { LogEntryModal } from '../components/LogEntryModal.js';
 
 /** @typedef {import('../types.js').TaskDTO} TaskDTO */
@@ -284,54 +285,32 @@ export function TaskListPage() {
       >
         ${
           equipmentList.length
-            ? html`
-                <div
-                  class="chips"
-                  role="group"
-                  aria-labelledby="equipment-filter-label"
-                >
-                  <span class="chips-label" id="equipment-filter-label">
-                    ${tr('EQUIPMENT:')}
-                  </span>
-                  ${equipmentList.map(
-                    (
-                      /** @type {import('../types.js').EquipmentDTO} */ eq,
-                    ) => html`
-                      <button
-                        type="button"
-                        key=${eq.slug}
-                        class=${'chip' + (equipmentSlug === eq.slug ? ' selected' : '')}
-                        aria-pressed=${equipmentSlug === eq.slug}
-                        onClick=${() => selectEquipment(eq.slug)}
-                      >
-                        ${eq.name}
-                      </button>
-                    `,
-                  )}
-                </div>
-              `
+            ? html`<${ChipRow}
+                id="equipment-filter"
+                label=${tr('EQUIPMENT:')}
+                items=${equipmentList.map(
+                  (/** @type {import('../types.js').EquipmentDTO} */ eq) => ({
+                    key: eq.slug,
+                    label: eq.name,
+                    selected: equipmentSlug === eq.slug,
+                    onClick: () => selectEquipment(eq.slug),
+                  }),
+                )}
+              />`
             : null
         }
         ${
           tagList.length
-            ? html`
-                <div class="chips" role="group" aria-labelledby="tag-filter-label">
-                  <span class="chips-label" id="tag-filter-label">${tr('TAGS:')}</span>
-                  ${tagList.map(
-                    (tag) => html`
-                      <button
-                        type="button"
-                        key=${tag.name}
-                        class=${'chip' + (selectedTags.indexOf(tag.name) !== -1 ? ' selected' : '')}
-                        aria-pressed=${selectedTags.indexOf(tag.name) !== -1}
-                        onClick=${() => selectTag(tag.name)}
-                      >
-                        ${tag.name}
-                      </button>
-                    `,
-                  )}
-                </div>
-              `
+            ? html`<${ChipRow}
+                id="tag-filter"
+                label=${tr('TAGS:')}
+                items=${tagList.map((tag) => ({
+                  key: tag.name,
+                  label: tag.name,
+                  selected: selectedTags.indexOf(tag.name) !== -1,
+                  onClick: () => selectTag(tag.name),
+                }))}
+              />`
             : null
         }
         <div class="chips" role="group" aria-labelledby="status-filter-label">

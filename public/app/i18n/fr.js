@@ -43,6 +43,8 @@ export const fr = {
   Filters: 'Filtres',
   'Clear all': 'Tout effacer',
   'TAGS:': 'ÉTIQUETTES :',
+  'Show all': 'Tout afficher',
+  'Show less': 'Afficher moins',
   'STATUS:': 'STATUT :',
   'EQUIPMENT:': 'ÉQUIPEMENT :',
   '— None —': '— Aucun —',

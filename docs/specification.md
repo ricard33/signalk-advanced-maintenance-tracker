@@ -613,11 +613,17 @@ drives the attribute.
 - An **equipment** column (link) sits between name and tags; an
   **equipment filter** row of single-select chips (`EQUIPMENT:`, same pattern as
   the tag chips, omitted when no equipment exists) sits above the tag row.
+- The equipment and tag rows are **folded to a single line** by default
+  (`ChipRow`). When their chips need more lines, a **+n** toggle at the end of
+  the row (n = chips hidden) unfolds it, and a chevron folds it back. Folded,
+  the selected chip is moved to the front of the row so an active filter is
+  never hidden. Overflow is measured from the chips' `offsetTop` after render
+  and on window resize; under jsdom nothing overflows and no toggle shows.
 - On a narrow screen (≤ 640 px) the filter rows collapse behind a **Filters
   (n)** button (n = active filter count); the active filters stay visible below
   it as removable chips with a "Clear all". So by default a long
-  equipment/tag list can't push the table off-screen; expanding the rows (they
-  wrap over as many lines as needed) is an explicit tap. Above 640 px the rows
+  equipment/tag list can't push the table off-screen; showing the rows (each
+  still folded to one line, see above) is an explicit tap. Above 640 px the rows
   are always shown and the toggle is hidden. jsdom has no `matchMedia`, so under
   test the bar mounts expanded and the row structure is unchanged.
 - Live-updating via the data layer's polling (default 5 s, configurable — §7.6).
@@ -666,8 +672,9 @@ drives the attribute.
 - Hand-rolled `<Table/>`: name (link), tags (chips), brand, model, linked-task
   count, linked-log count, and — logged in — edit/delete icons.
 - Toolbar: freeform search box; "New Equipment" button (logged in). A
-  single-select tag filter row (omitted when no tags exist), collapsing behind
-  the same **Filters (n)** button as the task list on ≤ 640 px screens.
+  single-select tag filter row (omitted when no tags exist), folded to one line
+  like the task list's (§7.4 Task List) and collapsing behind the same
+  **Filters (n)** button as the task list on ≤ 640 px screens.
   Server-side search/sort/paging, URL-hash list state, 5 s polling.
 
 **Equipment Detail (`/equipment/:slug`)**
@@ -874,7 +881,8 @@ _broken_.
 header onto two rows — title + theme toggle, then the nav full-width (horizontally
 scrolling if it can't fit) — instead of letting the single-row grid overflow the
 viewport. The task/equipment filter rows collapse behind a _Filters (n)_ button
-(§7.4); once opened, the chip rows wrap over as many lines as they need. The
+(§7.4); once opened, each equipment/tag row is still folded to one line until
+its own **+n** toggle is tapped. The
 `FilterBar` open/closed default is read from `window.matchMedia`
 (guarded — absent on Chromium 69 and under jsdom, where it falls back to open).
 
