@@ -1,7 +1,7 @@
 /**
  * Equipment detail (§7.4): the component's fields + tags, plus the tasks and
- * log entries linked to it. Edit / delete affordances render only when logged
- * in (§7.7).
+ * log entries linked to it. Edit / delete affordances — and adding or editing
+ * its tasks — render only when logged in (§7.7).
  */
 import { html } from '../lib/html.js';
 import { tr } from '../lib/i18n.js';
@@ -27,6 +27,7 @@ import { StatTable } from '../components/StatTable.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { MarkdownView } from '../components/MarkdownView.js';
 import { EquipmentFormModal } from '../components/EquipmentFormModal.js';
+import { TaskFormModal } from '../components/TaskFormModal.js';
 import { LogEntryModal } from '../components/LogEntryModal.js';
 import { ConfirmModal } from '../components/ConfirmModal.js';
 
@@ -49,6 +50,12 @@ export function EquipmentDetailPage(props) {
   const [deletingEntry, setDeletingEntry] = useState(
     /** @type {LogDTO|null} */ (null),
   );
+  /** Task editor: undefined = closed, null = create, a task = edit. */
+  const [editorTask, setEditorTask] = useState(
+    /** @type {TaskDTO|null|undefined} */ (undefined),
+  );
+  // "New Task" opens the editor as a recurring task, "New Todo" as a one-off.
+  const [editorRecurring, setEditorRecurring] = useState(true);
 
   const eq = eqRes.data;
   if (eqRes.error && !eq) {
@@ -97,6 +104,31 @@ export function EquipmentDetailPage(props) {
         >`,
     },
   ];
+
+  if (auth.isLoggedIn) {
+    taskColumns.push({
+      key: 'actions',
+      label: '',
+      className: 'actions',
+      render: (/** @type {TaskDTO} */ t) => html`
+        <button
+          type="button"
+          class="btn-icon primary"
+          aria-label=${tr('Edit task')}
+          title=${tr('Edit')}
+          onClick=${() => setEditorTask(t)}
+        >
+          <i class="bi bi-pencil" />
+        </button>
+      `,
+    });
+  }
+
+  /** @param {boolean} recurring */
+  const newTask = (recurring) => {
+    setEditorRecurring(recurring);
+    setEditorTask(null);
+  };
 
   /** @type {import('../components/Table.js').Column[]} */
   const logColumns = [
@@ -235,9 +267,31 @@ export function EquipmentDetailPage(props) {
         }
       </div>
 
-      <h2 class="page-title" style="font-size:17px">
-        ${tr('Tasks ({n})', { n: tasks.length })}
-      </h2>
+      <div class="page-header">
+        <h2 class="page-title" style="font-size:17px">
+          ${tr('Tasks ({n})', { n: tasks.length })}
+        </h2>
+        ${
+          auth.isLoggedIn
+            ? html`<span class="page-actions">
+                <button
+                  type="button"
+                  class="btn btn-success"
+                  onClick=${() => newTask(true)}
+                >
+                  <i class="bi bi-plus-lg" />${tr('New Task')}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-success"
+                  onClick=${() => newTask(false)}
+                >
+                  <i class="bi bi-plus-lg" />${tr('New Todo')}
+                </button>
+              </span>`
+            : null
+        }
+      </div>
       <${Table}
         columns=${taskColumns}
         rows=${tasks}
@@ -263,6 +317,16 @@ export function EquipmentDetailPage(props) {
         emptyMessage=${tr('No log entries linked to this equipment.')}
       />
 
+      ${
+        editorTask !== undefined
+          ? html`<${TaskFormModal}
+              task=${editorTask}
+              defaultRecurring=${editorRecurring}
+              defaultEquipment=${eq}
+              onClose=${() => setEditorTask(undefined)}
+            />`
+          : null
+      }
       ${
         editingEntry
           ? html`<${LogEntryModal}

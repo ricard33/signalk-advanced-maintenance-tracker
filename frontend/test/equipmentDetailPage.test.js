@@ -193,4 +193,117 @@ describe('EquipmentDetailPage (§7.4)', () => {
       expect(call).toBeTruthy();
     });
   });
+
+  describe('tasks', () => {
+    const eq = makeEquipment({ id: 4, name: 'Port engine', tags: ['Engines'] });
+    // what the task form needs besides the page's own routes
+    const formRoutes = [
+      {
+        match: (m, u) => m === 'GET' && u.indexOf('/api/equipment?') !== -1,
+        body: { data: [eq], total: 1, page: 1, pageSize: 500 },
+      },
+      {
+        match: (m, u) => m === 'GET' && u.indexOf('/api/health') !== -1,
+        body: { defaults: { runtime_warning_hours: 10, time_warning_days: 7 } },
+      },
+      {
+        match: (m, u) =>
+          m === 'GET' && u.indexOf('/signalk/v1/api/vessels/self') !== -1,
+        body: {},
+      },
+    ];
+
+    it('logged out: no task add/edit affordances', async () => {
+      mockFetch([
+        ...formRoutes,
+        ...routes(eq, [makeTask({ name: 'Oil change' })], []),
+      ]);
+      authState.value = { checked: true, isLoggedIn: false, username: null };
+      render(html`<${EquipmentDetailPage} slug="port-engine" />`);
+      await waitFor(() => expect(screen.getByText('Oil change')).toBeTruthy());
+      expect(screen.queryByRole('button', { name: /New Task/ })).toBeNull();
+      expect(screen.queryByLabelText('Edit task')).toBeNull();
+    });
+
+    it('New Task pre-selects this equipment and its tags', async () => {
+      const fn = mockFetch([
+        ...formRoutes,
+        ...routes(eq, [], []),
+        {
+          match: (m, u) => m === 'POST' && u.indexOf('/api/tasks') !== -1,
+          status: 201,
+          body: makeTask({ slug: 'impeller' }),
+        },
+      ]);
+      authState.value = { checked: true, isLoggedIn: true, username: 'admin' };
+      render(html`<${EquipmentDetailPage} slug="port-engine" />`);
+      fireEvent.click(
+        await waitFor(() => screen.getByRole('button', { name: /New Task/ })),
+      );
+      await waitFor(() =>
+        expect(screen.getByLabelText('Equipment').value).toBe('4'),
+      );
+      // the tag is pre-filled in the form (it also shows in the page header)
+      expect(
+        document.getElementById('task-form').textContent.indexOf('Engines'),
+      ).not.toBe(-1);
+      fireEvent.input(screen.getByLabelText('Name'), {
+        target: { value: 'Impeller' },
+      });
+      fireEvent.input(screen.getByLabelText('Time interval'), {
+        target: { value: '12' },
+      });
+      fireEvent.submit(document.getElementById('task-form'));
+      await waitFor(() => {
+        const call = fn.mock.calls.find((c) => c[1] && c[1].method === 'POST');
+        expect(call).toBeTruthy();
+        const body = JSON.parse(call[1].body);
+        expect(body.equipment_id).toBe(4);
+        expect(body.tags).toEqual(['Engines']);
+        expect(body.is_recurring).toBe(true);
+      });
+    });
+
+    it('New Todo opens a one-off task', async () => {
+      mockFetch([...formRoutes, ...routes(eq, [], [])]);
+      authState.value = { checked: true, isLoggedIn: true, username: 'admin' };
+      render(html`<${EquipmentDetailPage} slug="port-engine" />`);
+      fireEvent.click(
+        await waitFor(() => screen.getByRole('button', { name: /New Todo/ })),
+      );
+      await waitFor(() =>
+        expect(document.getElementById('task-form')).toBeTruthy(),
+      );
+      expect(screen.queryByLabelText('Time interval')).toBeNull();
+    });
+
+    it('the pencil edits that task', async () => {
+      const task = makeTask({
+        slug: 'oil-change',
+        name: 'Oil change',
+        equipment_id: 4,
+      });
+      const fn = mockFetch([
+        ...formRoutes,
+        ...routes(eq, [task], []),
+        {
+          match: (m, u) =>
+            m === 'PUT' && u.indexOf('/api/tasks/oil-change') !== -1,
+          body: task,
+        },
+      ]);
+      authState.value = { checked: true, isLoggedIn: true, username: 'admin' };
+      render(html`<${EquipmentDetailPage} slug="port-engine" />`);
+      fireEvent.click(await waitFor(() => screen.getByLabelText('Edit task')));
+      await waitFor(() =>
+        expect(screen.getByLabelText('Name').value).toBe('Oil change'),
+      );
+      fireEvent.submit(document.getElementById('task-form'));
+      await waitFor(() =>
+        expect(fn.mock.calls.some((c) => c[1] && c[1].method === 'PUT')).toBe(
+          true,
+        ),
+      );
+    });
+  });
 });

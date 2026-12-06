@@ -678,6 +678,9 @@ drives the attribute.
   logged in, per-entry edit/delete icons — same as the master log).
 - Logged in: Edit / Delete buttons for the equipment itself. Deleting warns how
   many tasks / log entries will be unlinked (their history is kept — §5.9).
+- Logged in: **New Task** / **New Todo** buttons above the tasks table open the
+  task form (§7.5) with this equipment pre-selected and its tags pre-filled;
+  each task row gets a pencil icon that opens the same form to edit it.
 
 **Settings (`/settings`)** — reached from the gear icon in the header.
 

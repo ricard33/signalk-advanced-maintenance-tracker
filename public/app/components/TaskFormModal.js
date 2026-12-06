@@ -37,7 +37,15 @@ import { STOWAGE_APP_BASE } from '../api/stowage.js';
 const TIME_UNITS = ['days', 'weeks', 'months', 'years'];
 
 /**
- * @param {{ task: TaskDTO|null, defaultRecurring?: boolean, onClose: () => void, onSaved?: (task: TaskDTO) => void }} props
+ * @param {{
+ *   task: TaskDTO|null,
+ *   defaultRecurring?: boolean,
+ *   defaultEquipment?: { id: number, tags: string[] }|null,
+ *   onClose: () => void,
+ *   onSaved?: (task: TaskDTO) => void,
+ * }} props
+ * `defaultEquipment` pre-selects an equipment (and its tags) on create —
+ * used when adding a task from an equipment page.
  */
 export function TaskFormModal(props) {
   const task = props.task;
@@ -53,9 +61,20 @@ export function TaskFormModal(props) {
     task && task.description ? task.description : '',
   );
   const [preview, setPreview] = useState(false);
-  const [tags, setTags] = useState(task ? task.tags.slice() : []);
+  const defaultEquipment = !task ? props.defaultEquipment : null;
+  const [tags, setTags] = useState(
+    task
+      ? task.tags.slice()
+      : defaultEquipment
+        ? mergeEquipmentTags([], defaultEquipment.tags)
+        : [],
+  );
   const [equipmentId, setEquipmentId] = useState(
-    task && task.equipment_id ? String(task.equipment_id) : '',
+    task && task.equipment_id
+      ? String(task.equipment_id)
+      : defaultEquipment
+        ? String(defaultEquipment.id)
+        : '',
   );
   const [consumables, setConsumables] = useState(
     task && task.consumables ? task.consumables.slice() : [],
