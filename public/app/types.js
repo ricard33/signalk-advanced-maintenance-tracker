@@ -161,4 +161,15 @@
  * @property {{ item_id: string, placements: { placement_id: string, quantity: number }[] }[]} [consumable_allocations]
  */
 
+/**
+ * Todoist sync state (§8.8).
+ * @typedef {Object} TodoistStatus
+ * @property {boolean} connected an API token is saved (never sent back)
+ * @property {{ id: string, name: string }|null} project destination project
+ * @property {number} pollIntervalMinutes
+ * @property {string|null} lastSyncAt ISO timestamp
+ * @property {string|null} lastError
+ * @property {number} openTasks
+ */
+
 export {};

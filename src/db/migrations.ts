@@ -230,4 +230,40 @@ export const migrations: Migration[] = [
       db.exec(`ALTER TABLE tasks ADD COLUMN last_notified_status TEXT;`);
     },
   },
+  {
+    version: 11,
+    up(db) {
+      // v1.10: two-way Todoist sync (§10.5).
+      //
+      // todoist_tasks — one row per open Todoist task the plugin created for a
+      // due task. Deliberately no FK to tasks: when a task is deleted the row
+      // must outlive it so the sync can still delete the Todoist task.
+      // `synced_hash` fingerprints what was last pushed (content, priority,
+      // due date, description) so a recompute only calls Todoist on a real
+      // change. `dismissed` = the Todoist task vanished on Todoist's side
+      // (deleted there): don't recreate it until the task leaves its due
+      // state.
+      //
+      // todoist_sections — the section created for each equipment, per
+      // project (picking another project creates fresh sections there).
+      db.exec(`
+        CREATE TABLE todoist_tasks (
+          task_id INTEGER PRIMARY KEY,
+          todoist_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          synced_hash TEXT NOT NULL,
+          dismissed INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE todoist_sections (
+          project_id TEXT NOT NULL,
+          equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+          section_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          PRIMARY KEY (project_id, equipment_id)
+        );
+      `);
+    },
+  },
 ];

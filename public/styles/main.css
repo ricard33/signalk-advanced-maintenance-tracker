@@ -112,6 +112,12 @@ pre {
   display: flex;
   align-items: center;
 }
+.shell-tools a.btn-icon:hover {
+  text-decoration: none;
+}
+.shell-tools .btn-icon.active {
+  color: var(--accent);
+}
 .btn-icon.lang-toggle {
   font-size: 14.5px;
   font-weight: 700;
@@ -1189,4 +1195,13 @@ pre {
 .combo-list li:hover,
 .combo-list li.active {
   background: var(--bg-inset);
+}
+
+/* ---- settings ---- */
+
+.settings-card {
+  max-width: 640px;
+}
+.settings-actions {
+  margin-top: 16px;
 }

@@ -63,6 +63,11 @@ plugin object (`start`/`stop`/`registerWithRouter`, `schema` from `src/config.ts
   `/plugins/signalk-advanced-maintenance-tracker/api`. Handlers respond 503 until `start()` runs.
 - **`stowage/client.ts`** — optional HTTP client for the `signalk-stowage-mgmt` plugin
   (inventory linking / stock decrement). Disabled when `stowageMgmtUrl` is blank.
+- **`todoist/`** — optional two-way Todoist sync (spec §10.5): `client.ts` (REST API v1,
+  plain fetch) and `sync.ts` (`TodoistSync`: push due tasks, pull completions → log
+  entries). State in `todoist_tasks` / `todoist_sections` and `meta` (`db/todoist.repo.ts`);
+  the API token and destination project are entered in the webapp's Settings page, not
+  the plugin config.
 
 **Auth (`src/auth.ts`):** the plugin does **no authorization of its own** — SignalK
 gates the routes. `getRequestUser()` only reads the principal to stamp `logged_by`;

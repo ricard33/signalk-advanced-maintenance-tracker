@@ -364,6 +364,30 @@ shape as `task_tags` (§5.3) / `log_tags` (§5.4a): `equipment_id` FK →
 `equipment(id)` ON DELETE CASCADE, `tag_id` FK → `tags(id)` ON DELETE CASCADE,
 `PRIMARY KEY (equipment_id, tag_id)`.
 
+### 5.11 `todoist_tasks` / `todoist_sections` (Todoist sync, §10.5)
+
+`todoist_tasks` — one row per open Todoist task the plugin created:
+
+| column        | type                 | notes                                                       |
+| ------------- | -------------------- | ----------------------------------------------------------- |
+| task_id       | INTEGER PRIMARY KEY  | the maintenance task — **no FK**, see below                 |
+| todoist_id    | TEXT NOT NULL        | Todoist task id                                             |
+| project_id    | TEXT NOT NULL        | project it was created in                                   |
+| synced_hash   | TEXT NOT NULL        | fingerprint of the last content/description/priority/due pushed |
+| dismissed     | INTEGER NOT NULL (0) | 1 = deleted on Todoist's side; not recreated while still due |
+| created_at    | TEXT NOT NULL        |                                                             |
+
+`task_id` deliberately has no foreign key: the row must outlive a deleted task
+so the next sync can delete the Todoist task.
+
+`todoist_sections` — the section made for each equipment, per project:
+`project_id`, `equipment_id` (FK → `equipment(id)` ON DELETE CASCADE),
+`section_id`, `name` (to detect a rename); `PRIMARY KEY (project_id,
+equipment_id)`.
+
+The chosen project and the last completion poll live in `meta` (§5.7):
+`todoist.project_id`, `todoist.project_name`, `todoist.last_poll`.
+
 ---
 
 ## 6. Domain logic
@@ -509,8 +533,8 @@ signals** imported where needed:
   provider); a shared `<Modal/>` primitive handles the overlay/focus-trap.
 
 The shell header contains: app title (links to the dashboard), nav links
-(Home / Tasks / Schedule / Equipment / Log), the language switch (§7.11), the
-theme toggle, and — in the footer — an
+(Home / Tasks / Schedule / Equipment / Log), a gear icon linking to Settings,
+the language switch (§7.11), the theme toggle, and — in the footer — an
 **auth control** (`AuthControl`): a "Log in" link when anonymous, or the
 username + "Log out" when authenticated.
 
@@ -654,6 +678,23 @@ drives the attribute.
   logged in, per-entry edit/delete icons — same as the master log).
 - Logged in: Edit / Delete buttons for the equipment itself. Deleting warns how
   many tasks / log entries will be unlinked (their history is kept — §5.9).
+
+**Settings (`/settings`)** — reached from the gear icon in the header.
+
+- A **Todoist** card (§10.5). Not connected (no API token saved): logged in,
+  a **Todoist API token** password field with a **Connect** button
+  (`PUT /todoist/token`; a token Todoist refuses is reported inline and not
+  saved); logged out, a hint to log in.
+- Connected: what the sync does, then a stat table — destination project
+  ("None — nothing is added to Todoist" until one is picked), open Todoist
+  tasks, last sync time, poll interval — and the last error, if any.
+- Logged in: a **Destination project** `<select>` filled from
+  `GET /todoist/projects` (fetched once, not polled — each fetch is a Todoist
+  call), saved on change via `PUT /todoist/project`; "— None —" stops adding
+  tasks. A **Sync now** button runs `POST /todoist/sync`; **Disconnect**
+  (confirmed in a modal) runs `DELETE /todoist/token`. Logged out, the card
+  is read-only.
+- The status is polled every 5 s like the other pages.
 
 ### 7.5 Modals
 
@@ -1083,6 +1124,22 @@ cleanup; v1 auto-prunes orphans.)
 Error codes: `invalid_name`, `invalid_price`, `invalid_date` (400),
 `slug_conflict` (409), `not_found` (404).
 
+### 8.8 Todoist sync
+
+| Method | Path                | Description                                                                                         |
+| ------ | ------------------- | --------------------------------------------------------------------------------------------------- |
+| GET    | `/todoist`          | Status: `{ connected, project: {id,name}\|null, pollIntervalMinutes, lastSyncAt, lastError, openTasks }`. Always 200; `connected: false` until a token is saved. |
+| PUT    | `/todoist/token`    | Body `{ token: string }`. Checked with Todoist (by listing projects) before it is saved; a saved project the token's account doesn't have is dropped. Returns the status and starts syncing. |
+| DELETE | `/todoist/token`    | Forgets the token and stops syncing; Todoist tasks already created stay there. Returns the status. |
+| GET    | `/todoist/projects` | `{ data: [{id, name}] }` — the token owner's non-archived Todoist projects.                          |
+| PUT    | `/todoist/project`  | Body `{ project_id: string \| null }`. Validated against the project list; null stops adding tasks. Returns the status and triggers a sync. |
+| POST   | `/todoist/sync`     | Runs a sync now (pull, then push) and returns the status once done.                                  |
+
+Error codes: `todoist_disconnected` (409) when no token is saved,
+`invalid_token` (400) when it is blank or Todoist refuses it, `invalid_project` /
+`unknown_project` (400), `todoist_error` (502) when Todoist fails or rejects the
+saved token. The API token is write-only: no endpoint ever returns it.
+
 ### 8.4 SignalK path discovery (no plugin endpoint)
 
 The plugin exposes **no** `/signalk/*` helper routes. The task editor's
@@ -1269,6 +1326,7 @@ Exposed in the SignalK admin UI (`plugin.schema`):
 | `timeNotifyLeadDays`     | number  | 7       | time lead window for `due_soon`/warn      |
 | `recomputeIntervalMs`    | number  | 60000   | backend status-recompute tick             |
 | `email`                  | object  | off     | e-mail alerts (below)                     |
+| `todoist`                | object  |         | Todoist sync tuning (below, §10.5)        |
 
 `email` is a nested object: `enabled` (false), `smtpHost`, `smtpPort` (587),
 `smtpSecure` (false — implicit TLS, for port 465), `smtpUser`, `smtpPassword`
@@ -1277,8 +1335,64 @@ server origin, for the task link) and `language` (`en` | `fr`, default `en`).
 Alerts are sent only when `enabled` is true and `smtpHost`, `from` and `to` are
 all set.
 
+`todoist` is a nested object: `pollIntervalMinutes` (5, ≥ 1), `language`
+(`en` | `fr`, for the text the plugin writes in task descriptions) and `baseUrl`
+(SignalK server origin, for the link back to the task; blank omits it). The
+sync is turned on in the webapp's Settings page (§7.4), not here: the API token
+(the user's personal token — Todoist → Settings → Integrations → Developer) and
+the destination project are entered there and stored in `meta`.
+
 (Per-task runtime paths are stored with the tasks, not in plugin config, so the
 subscription set is derived from the DB.)
+
+### 10.5 Todoist sync
+
+Two-way, between the plugin's tasks and one Todoist project, through Todoist's
+REST API v1 (`https://api.todoist.com/api/v1`, bearer token, plain `fetch` —
+`src/todoist/client.ts`). Runs only once an API token is saved from the
+Settings page (§7.4) — kept in `meta` (`todoist.api_token`), never sent back to
+the webapp; it adds tasks only once a project is picked there too.
+
+**Push (plugin → Todoist).** A task gets a Todoist task when it is
+**due soon or overdue** (the statuses that raise a notification, §10.3) — not
+before, so the project only holds what needs doing:
+
+- content = the task name; description = the task's description (markdown),
+  the engine-hours target ("Engine hours: due at 200 h") for runtime tasks,
+  and a link back to the task when `baseUrl` is set, in `todoist.language`;
+- `due_date` = the sooner of the recurring due date and the one-time due date
+  (none for runtime-only tasks); priority 3 (due soon) or 4 (overdue — "p1");
+- placed in a **section named after the task's equipment**, created on first
+  use and renamed when the equipment is; equipment-less tasks go at the
+  project's top level. A section deleted in Todoist is recreated.
+
+While the task stays due, the Todoist task is updated only when what it shows
+changes (`synced_hash`) — e.g. its priority when it turns overdue. When the task
+stops being due (completed in the plugin, interval edited, archived) the
+Todoist task is **closed**; when the task is deleted it is **deleted**. A
+Todoist task deleted by the user in Todoist is not recreated while the task is
+still due (`dismissed`).
+
+**Pull (Todoist → plugin).** Every `pollIntervalMinutes`, the plugin reads the
+tasks completed in Todoist since its last poll (minus a 10-minute overlap,
+never more than 30 days back) and, for each one it created, **logs the
+maintenance**: dated at the Todoist completion time, with the current meter
+reading as runtime hours (runtime schedules restart from it), the note
+"Completed in Todoist." and `logged_by` = `Todoist`. Linked stowage-mgmt stock
+is **not** decremented (`consume_stock: false`): that call needs the user's
+SignalK session, which a background sync doesn't have. Nothing else is
+imported — tasks and sections created in Todoist by hand are ignored.
+
+**Timing and failures.** A sync (pull, then push) runs at start, every
+`pollIntervalMinutes`, 3 s after any change in the plugin (debounced), and on
+`POST /todoist/sync`. Runs never overlap. Each run reconciles from scratch
+(due tasks vs. `todoist_tasks`), so there is no queue: a run that fails at sea
+is simply redone by the next one. Todoist being unreachable or refusing the
+token stops the run; any other error skips that one task. The last error is
+shown in Settings and logged.
+
+Changing the project only affects new Todoist tasks: open ones stay where they
+are and are still closed / completed as usual.
 
 ---
 

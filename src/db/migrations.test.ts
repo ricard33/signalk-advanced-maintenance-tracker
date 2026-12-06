@@ -37,7 +37,7 @@ describe('migration 7 — is_recurring backfill (v1.5)', () => {
     insert.run('paperwork', 'Paperwork', null, null, null, null, null);
 
     migrate(db); // applies migrations 7+
-    expect(schemaVersion(db)).toBe(10);
+    expect(schemaVersion(db)).toBe(migrations[migrations.length - 1].version);
 
     const rows = db
       .prepare(
@@ -147,5 +147,37 @@ describe('migration 9 — equipment', () => {
     );
     expect(one(`SELECT COUNT(*) AS n FROM tasks`)).toBe(1);
     expect(one(`SELECT COUNT(*) AS n FROM log_entries`)).toBe(1);
+  });
+});
+
+describe('migration 11 — Todoist sync tables (v1.10)', () => {
+  it('keeps a Todoist link when its task is deleted, drops sections with their equipment', () => {
+    const db = openAt(11);
+    db.prepare(
+      `INSERT INTO equipment (slug, name, created_at, updated_at)
+       VALUES ('engine', 'Engine', '2026-01-01', '2026-01-01')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO tasks (slug, name, created_at, updated_at)
+       VALUES ('oil', 'Oil', '2026-01-01', '2026-01-01')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO todoist_tasks (task_id, todoist_id, project_id, synced_hash, created_at)
+       VALUES (1, 't1', 'p1', '{}', '2026-01-01')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO todoist_sections (project_id, equipment_id, section_id, name)
+       VALUES ('p1', 1, 's1', 'Engine')`,
+    ).run();
+    const one = (sql: string) =>
+      (db.prepare(sql).get() as { n: number | null }).n;
+
+    db.prepare(`DELETE FROM tasks WHERE id = 1`).run();
+    db.prepare(`DELETE FROM equipment WHERE id = 1`).run();
+
+    // the link survives so the sync can still delete the Todoist task
+    expect(one(`SELECT COUNT(*) AS n FROM todoist_tasks`)).toBe(1);
+    expect(one(`SELECT dismissed AS n FROM todoist_tasks`)).toBe(0);
+    expect(one(`SELECT COUNT(*) AS n FROM todoist_sections`)).toBe(0);
   });
 });

@@ -174,6 +174,26 @@ export function useHealth() {
   return useResource('health', () => apiFetch('/health'));
 }
 
+/**
+ * Todoist sync state (§7.4 Settings, §8.8). Polled, so the last-sync time
+ * and error stay current while the page is open.
+ * @returns {import('./resource.js').ResourceState<import('../types.js').TodoistStatus>}
+ */
+export function useTodoistStatus() {
+  return useResource('todoist', () => apiFetch('/todoist'), {
+    refetchInterval: POLL_MS,
+  });
+}
+
+/**
+ * The user's Todoist projects, for the destination picker. Not polled: each
+ * fetch is a call to Todoist.
+ * @returns {import('./resource.js').ResourceState<{ data: { id: string, name: string }[] }>}
+ */
+export function useTodoistProjects() {
+  return useResource('todoist/projects', () => apiFetch('/todoist/projects'));
+}
+
 // ---- mutations ----
 
 /**
@@ -285,4 +305,46 @@ export async function updateEquipment(slug, input) {
 export async function deleteEquipment(slug) {
   await apiFetch('/equipment/' + encodeSlug(slug), { method: 'DELETE' });
   invalidate('equipment', 'tags', 'tasks', 'task', 'logs');
+}
+
+/**
+ * @param {string|null} projectId null = stop adding tasks to Todoist
+ * @returns {Promise<import('../types.js').TodoistStatus>}
+ */
+export async function setTodoistProject(projectId) {
+  const status = await apiFetch('/todoist/project', {
+    method: 'PUT',
+    body: { project_id: projectId },
+  });
+  invalidate('todoist');
+  return status;
+}
+
+/**
+ * Save the Todoist API token; the server checks it with Todoist first.
+ * @param {string} token
+ * @returns {Promise<import('../types.js').TodoistStatus>}
+ */
+export async function setTodoistToken(token) {
+  const status = await apiFetch('/todoist/token', {
+    method: 'PUT',
+    body: { token },
+  });
+  invalidate('todoist');
+  return status;
+}
+
+/** Forget the Todoist token. @returns {Promise<import('../types.js').TodoistStatus>} */
+export async function disconnectTodoist() {
+  const status = await apiFetch('/todoist/token', { method: 'DELETE' });
+  invalidate('todoist');
+  return status;
+}
+
+/** Run a Todoist sync now. @returns {Promise<import('../types.js').TodoistStatus>} */
+export async function syncTodoist() {
+  const status = await apiFetch('/todoist/sync', { method: 'POST' });
+  // a sync can log completions, which changes tasks and the log
+  invalidate('todoist', 'tasks', 'task', 'logs', 'equipment');
+  return status;
 }

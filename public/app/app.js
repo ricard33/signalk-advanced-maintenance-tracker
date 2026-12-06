@@ -16,6 +16,7 @@ import { TaskListPage } from './pages/TaskListPage.js';
 import { TaskDetailPage } from './pages/TaskDetailPage.js';
 import { MasterLogPage } from './pages/MasterLogPage.js';
 import { SchedulePage } from './pages/SchedulePage.js';
+import { SettingsPage } from './pages/SettingsPage.js';
 import { EquipmentListPage } from './pages/EquipmentListPage.js';
 import { EquipmentDetailPage } from './pages/EquipmentDetailPage.js';
 
@@ -41,6 +42,8 @@ export function App() {
     />`;
   } else if (current.path === '/equipment') {
     page = html`<${EquipmentListPage} />`;
+  } else if (current.path === '/settings') {
+    page = html`<${SettingsPage} />`;
   } else if (current.path === '/schedule') {
     page = html`<${SchedulePage} />`;
   } else if (current.path === '/log') {
@@ -83,6 +86,13 @@ export function App() {
           >
         </nav>
         <div class="shell-tools">
+          <a
+            class=${'btn-icon' + (current.path === '/settings' ? ' active' : '')}
+            href="#/settings"
+            aria-label=${tr('Settings')}
+            title=${tr('Settings')}
+            ><i class="bi bi-gear"
+          /></a>
           <${LangToggle} />
           <${ThemeToggle} />
         </div>

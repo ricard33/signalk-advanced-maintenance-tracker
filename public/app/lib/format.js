@@ -78,6 +78,14 @@ export function formatElapsedTime(ms) {
 }
 
 /**
+ * A moment in local time, to the minute: "2026-07-09 14:05".
+ * @param {string|null|undefined} iso
+ */
+export function formatDateTime(iso) {
+  return iso ? dayjs(iso).format('YYYY-MM-DD HH:mm') : '—';
+}
+
+/**
  * Value for <input type="date">: today (local) by default, or the UTC date
  * part of a stored ISO string. The YYYY-MM-DD value is sent to the API as-is
  * (valid ISO-8601; the backend normalizes it to UTC midnight).

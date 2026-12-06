@@ -175,6 +175,48 @@ export const fr = {
   'Failed to load the schedule: {error}':
     'Échec du chargement du programme : {error}',
 
+  // ---- settings / Todoist ----
+  Settings: 'Réglages',
+  Todoist: 'Todoist',
+  'Failed to load the Todoist status: {error}':
+    "Échec du chargement de l'état Todoist : {error}",
+  'Todoist is not connected. Log in to connect it.':
+    "Todoist n'est pas connecté. Connectez-vous pour le relier.",
+  'Connect Todoist to add tasks there when they become due soon or overdue, and log the maintenance when you tick them off.':
+    'Reliez Todoist pour y ajouter les tâches quand elles arrivent à échéance ou sont échues, et enregistrer la maintenance quand vous les cochez.',
+  'Todoist API token': "Jeton d'API Todoist",
+  'In Todoist: Settings → Integrations → Developer → API token.':
+    "Dans Todoist : Paramètres → Intégrations → Développeur → Jeton d'API.",
+  Connect: 'Connecter',
+  'Checking…': 'Vérification…',
+  'Todoist connected.': 'Todoist est connecté.',
+  Disconnect: 'Déconnecter',
+  'Disconnect Todoist': 'Déconnecter Todoist',
+  'Forget the API token and stop syncing? Tasks already in Todoist stay there.':
+    "Oublier le jeton d'API et arrêter la synchronisation ? Les tâches déjà dans Todoist y restent.",
+  'Todoist disconnected.': 'Todoist est déconnecté.',
+  'Tasks that become due soon or overdue are added to the project below, in one section per equipment. Ticking one off in Todoist logs the maintenance here.':
+    'Les tâches qui arrivent à échéance proche ou échues sont ajoutées au projet ci-dessous, avec une section par équipement. Cocher une tâche dans Todoist enregistre la maintenance ici.',
+  Project: 'Projet',
+  'None — nothing is added to Todoist': "Aucun — rien n'est ajouté à Todoist",
+  'Open Todoist tasks': 'Tâches Todoist ouvertes',
+  'Last sync': 'Dernière synchronisation',
+  'Not yet': 'Pas encore',
+  'Completions checked': 'Vérification des tâches faites',
+  'every {n} min': 'toutes les {n} min',
+  'Last sync failed: {error}': 'Échec de la dernière synchronisation : {error}',
+  'Sync now': 'Synchroniser',
+  'Syncing…': 'Synchronisation…',
+  'Todoist is up to date.': 'Todoist est à jour.',
+  'Log in to choose the project or sync now.':
+    'Connectez-vous pour choisir le projet ou synchroniser.',
+  'Destination project': 'Projet de destination',
+  'Could not load your Todoist projects: {error}':
+    'Impossible de charger vos projets Todoist : {error}',
+  'Due tasks now go to “{name}”.':
+    'Les tâches à faire vont désormais dans « {name} ».',
+  'Nothing will be added to Todoist.': 'Plus rien ne sera ajouté à Todoist.',
+
   // ---- master log ----
   'Search log': 'Rechercher dans le journal',
   'Search log…': 'Rechercher dans le journal…',

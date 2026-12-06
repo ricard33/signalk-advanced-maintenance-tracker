@@ -24,7 +24,7 @@ function makeService(
 describe('migrations', () => {
   it('applies schema and records version', () => {
     const { db } = makeService();
-    expect(schemaVersion(db)).toBe(10);
+    expect(schemaVersion(db)).toBe(11);
     const tables = (
       db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as {
         name: string;
@@ -40,6 +40,8 @@ describe('migrations', () => {
       'task_consumables',
       'equipment',
       'equipment_tags',
+      'todoist_tasks',
+      'todoist_sections',
       'meta',
     ]) {
       expect(tables).toContain(t);

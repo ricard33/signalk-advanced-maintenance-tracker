@@ -10,6 +10,8 @@ import { PathPublisher } from './signalk/paths';
 import { RuntimeManager } from './signalk/runtime';
 import { mountApi, Services } from './api/router';
 import { StowageClient } from './stowage/client';
+import { TodoistRepo } from './db/todoist.repo';
+import { TodoistSync } from './todoist/sync';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { version: PLUGIN_VERSION } = require('../package.json');
@@ -25,6 +27,7 @@ export = function (app: any) {
   let service: MaintenanceService | null = null;
   let timer: NodeJS.Timeout | null = null;
   let services: Services | null = null;
+  let todoist: TodoistSync | null = null;
 
   function recomputeNotifications(): void {
     if (!service) return;
@@ -76,6 +79,7 @@ export = function (app: any) {
               publisher?.clear(event.clearedSlug);
             }
             refresh();
+            todoist?.requestSync();
           },
           stowageClient: opts.stowageMgmtUrl
             ? new StowageClient({ baseUrl: opts.stowageMgmtUrl })
@@ -86,11 +90,18 @@ export = function (app: any) {
           load: () => tasksRepo.notifiedStatuses(),
           set: (id, status) => tasksRepo.setNotifiedStatus(id, status),
         });
+        todoist = new TodoistSync({
+          service,
+          repo: new TodoistRepo(db),
+          options: opts.todoist,
+          app,
+        });
         runtime.onUpdate(() => recomputeNotifications());
-        services = { service, runtime, version: PLUGIN_VERSION };
+        services = { service, runtime, version: PLUGIN_VERSION, todoist };
 
         refresh();
         timer = setInterval(recomputeNotifications, opts.recomputeIntervalMs);
+        todoist.start();
 
         const taskCount = service.health().tasks;
         app.setPluginStatus?.(
@@ -109,6 +120,8 @@ export = function (app: any) {
         timer = null;
       }
       runtime?.stop();
+      todoist?.stop();
+      todoist = null;
       services = null;
       service = null;
       notifier = null;

@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../db/database';
 import { MaintenanceService } from '../service';
 import { StowageClient } from '../stowage/client';
+import { DEFAULT_TODOIST_OPTIONS } from '../config';
+import { TodoistRepo } from '../db/todoist.repo';
+import { TodoistClient, TodoistError } from '../todoist/client';
+import { TodoistSync } from '../todoist/sync';
 import { mountApi, Services } from './router';
 
 /**
@@ -514,5 +518,123 @@ describe('tags & health endpoints', () => {
     const res = await request(app).get(`${base}/tasks`);
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe('not_started');
+  });
+});
+
+describe('Todoist endpoints (§8.8)', () => {
+  /** Mounts the API with a TodoistSync over a stubbed client. */
+  function withTodoist(
+    client: Partial<TodoistClient>,
+    token: string | null = 'token',
+  ) {
+    const service = makeApp();
+    const db = (
+      service as unknown as { db: import('node:sqlite').DatabaseSync }
+    ).db;
+    const repo = new TodoistRepo(db);
+    repo.setApiToken(token);
+    servicesRef!.todoist = new TodoistSync({
+      service,
+      repo,
+      options: DEFAULT_TODOIST_OPTIONS,
+      clientFor: () => client as TodoistClient,
+    });
+    return repo;
+  }
+
+  it('reports a disconnected sync when the plugin has none', async () => {
+    makeApp();
+    const res = await request(app).get(`${base}/todoist`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ connected: false, project: null });
+    const projects = await request(app).get(`${base}/todoist/projects`);
+    expect(projects.status).toBe(409);
+    expect(projects.body.error.code).toBe('todoist_unavailable');
+  });
+
+  it('saves a checked token and never returns it', async () => {
+    const repo = withTodoist(
+      {
+        listProjects: async () => [{ id: 'p1', name: 'Boat' }],
+        completedBetween: async () => [],
+      },
+      null,
+    );
+    expect((await request(app).get(`${base}/todoist`)).body.connected).toBe(
+      false,
+    );
+    const sync = await request(app).post(`${base}/todoist/sync`);
+    expect(sync.status).toBe(409);
+    expect(sync.body.error.code).toBe('todoist_disconnected');
+
+    const bad = await request(app)
+      .put(`${base}/todoist/token`)
+      .send({ token: 42 });
+    expect(bad.status).toBe(400);
+
+    const ok = await request(app)
+      .put(`${base}/todoist/token`)
+      .send({ token: 'secret-token' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.connected).toBe(true);
+    expect(JSON.stringify(ok.body)).not.toContain('secret-token');
+    expect(repo.apiToken()).toBe('secret-token');
+
+    const off = await request(app).delete(`${base}/todoist/token`);
+    expect(off.status).toBe(200);
+    expect(off.body.connected).toBe(false);
+    expect(repo.apiToken()).toBeNull();
+  });
+
+  it('lists projects and stores the chosen one', async () => {
+    withTodoist({
+      listProjects: async () => [{ id: 'p1', name: 'Boat' }],
+      completedBetween: async () => [],
+    });
+    const projects = await request(app).get(`${base}/todoist/projects`);
+    expect(projects.body).toEqual({ data: [{ id: 'p1', name: 'Boat' }] });
+
+    const bad = await request(app)
+      .put(`${base}/todoist/project`)
+      .send({ project_id: 42 });
+    expect(bad.status).toBe(400);
+
+    const unknown = await request(app)
+      .put(`${base}/todoist/project`)
+      .send({ project_id: 'nope' });
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.error.code).toBe('unknown_project');
+
+    const ok = await request(app)
+      .put(`${base}/todoist/project`)
+      .send({ project_id: 'p1' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.project).toEqual({ id: 'p1', name: 'Boat' });
+    expect((await request(app).get(`${base}/todoist`)).body).toMatchObject({
+      connected: true,
+      project: { id: 'p1', name: 'Boat' },
+    });
+  });
+
+  it('surfaces Todoist failures as 502', async () => {
+    withTodoist({
+      listProjects: async () => {
+        throw new TodoistError(401, 'Todoist rejected the API token');
+      },
+    });
+    const res = await request(app).get(`${base}/todoist/projects`);
+    expect(res.status).toBe(502);
+    expect(res.body.error).toEqual({
+      code: 'todoist_error',
+      message: 'Todoist rejected the API token',
+    });
+  });
+
+  it('POST /todoist/sync runs a sync and returns the status', async () => {
+    withTodoist({ completedBetween: async () => [] });
+    const res = await request(app).post(`${base}/todoist/sync`);
+    expect(res.status).toBe(200);
+    expect(res.body.lastSyncAt).toEqual(expect.any(String));
+    expect(res.body.lastError).toBeNull();
   });
 });

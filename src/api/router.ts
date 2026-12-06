@@ -2,12 +2,15 @@ import type { NextFunction, Request, Response, Router } from 'express';
 import { getRequestUser } from '../auth';
 import { ApiError, MaintenanceService, TaskListQuery } from '../service';
 import { RuntimeManager } from '../signalk/runtime';
+import { TodoistSync } from '../todoist/sync';
 import { Status } from '../types';
 
 export interface Services {
   service: MaintenanceService;
   runtime: RuntimeManager;
   version: string;
+  /** Absent in tests that don't exercise it; treated as disabled. */
+  todoist?: TodoistSync | null;
 }
 
 type Handler = (req: Request, res: Response) => void;
@@ -109,6 +112,79 @@ export function mountApi(
     withServices((s, req, res) => {
       s.service.deleteTask(req.params.slug);
       res.status(204).end();
+    }),
+  );
+
+  // ---- Todoist sync (§8.8, §10.5) ----
+
+  router.get(
+    '/api/todoist',
+    withServices((s, _req, res) => {
+      res.json(
+        s.todoist
+          ? s.todoist.status()
+          : {
+              connected: false,
+              project: null,
+              pollIntervalMinutes: 0,
+              lastSyncAt: null,
+              lastError: null,
+              openTasks: 0,
+            },
+      );
+    }),
+  );
+
+  router.put(
+    '/api/todoist/token',
+    withServices(async (s, req, res) => {
+      const token = (req.body ?? {}).token;
+      if (typeof token !== 'string')
+        throw new ApiError(400, 'invalid_token', 'token must be a string');
+      res.json(await todoistOf(s).connect(token));
+    }),
+  );
+
+  router.delete(
+    '/api/todoist/token',
+    withServices((s, _req, res) => {
+      res.json(todoistOf(s).disconnect());
+    }),
+  );
+
+  router.get(
+    '/api/todoist/projects',
+    withServices(async (s, _req, res) => {
+      res.json({ data: await todoistOf(s).listProjects() });
+    }),
+  );
+
+  router.put(
+    '/api/todoist/project',
+    withServices(async (s, req, res) => {
+      const id = (req.body ?? {}).project_id;
+      if (id !== null && (typeof id !== 'string' || id === ''))
+        throw new ApiError(
+          400,
+          'invalid_project',
+          'project_id must be a Todoist project id, or null',
+        );
+      res.json(await todoistOf(s).setProject(id));
+    }),
+  );
+
+  router.post(
+    '/api/todoist/sync',
+    withServices(async (s, _req, res) => {
+      const todoist = todoistOf(s);
+      if (!todoist.isConnected())
+        throw new ApiError(
+          409,
+          'todoist_disconnected',
+          'Todoist is not connected: enter an API token in Settings',
+        );
+      await todoist.syncNow();
+      res.json(todoist.status());
     }),
   );
 
@@ -291,6 +367,16 @@ function jsonBody(req: Request, res: Response, next: NextFunction): void {
       });
     }
   });
+}
+
+function todoistOf(s: Services): TodoistSync {
+  if (!s.todoist)
+    throw new ApiError(
+      409,
+      'todoist_unavailable',
+      'Todoist sync is unavailable',
+    );
+  return s.todoist;
 }
 
 function parseTaskListQuery(req: Request): TaskListQuery {

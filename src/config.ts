@@ -31,6 +31,17 @@ export interface EmailOptions {
   language: EmailLanguage;
 }
 
+/** Two-way Todoist sync (§10.5). It's turned on in the webapp's Settings
+ * page — API token and destination project — not here. */
+export interface TodoistOptions {
+  /** How often completions are fetched back from Todoist, in minutes. */
+  pollIntervalMinutes: number;
+  /** Language of the text the plugin writes into Todoist task descriptions. */
+  language: EmailLanguage;
+  /** Origin of the SignalK server, for a link back to the task; blank omits it. */
+  baseUrl: string;
+}
+
 export interface PluginOptions {
   enablePublishPaths: boolean;
   enableNotifications: boolean;
@@ -46,6 +57,7 @@ export interface PluginOptions {
    * explicit opt-in, not autodetected (docs/inventory-interaction.md). */
   stowageMgmtUrl: string;
   email: EmailOptions;
+  todoist: TodoistOptions;
 }
 
 export const DEFAULT_EMAIL_OPTIONS: EmailOptions = {
@@ -61,6 +73,12 @@ export const DEFAULT_EMAIL_OPTIONS: EmailOptions = {
   language: 'en',
 };
 
+export const DEFAULT_TODOIST_OPTIONS: TodoistOptions = {
+  pollIntervalMinutes: 5,
+  language: 'en',
+  baseUrl: '',
+};
+
 export const DEFAULT_OPTIONS: PluginOptions = {
   enablePublishPaths: true,
   enableNotifications: true,
@@ -72,10 +90,14 @@ export const DEFAULT_OPTIONS: PluginOptions = {
   recomputeIntervalMs: 60000,
   stowageMgmtUrl: '',
   email: DEFAULT_EMAIL_OPTIONS,
+  todoist: DEFAULT_TODOIST_OPTIONS,
 };
 
-export type PartialPluginOptions = Partial<Omit<PluginOptions, 'email'>> & {
+export type PartialPluginOptions = Partial<
+  Omit<PluginOptions, 'email' | 'todoist'>
+> & {
   email?: Partial<EmailOptions>;
+  todoist?: Partial<TodoistOptions>;
 };
 
 export function withDefaults(options?: PartialPluginOptions): PluginOptions {
@@ -85,6 +107,7 @@ export function withDefaults(options?: PartialPluginOptions): PluginOptions {
     // `email` is nested, so it needs its own merge — a saved config that
     // predates the section (or sets only some fields) keeps the defaults.
     email: { ...DEFAULT_EMAIL_OPTIONS, ...(options?.email ?? {}) },
+    todoist: { ...DEFAULT_TODOIST_OPTIONS, ...(options?.todoist ?? {}) },
   };
 }
 
@@ -223,10 +246,37 @@ export const schema = {
         },
       },
     },
+    todoist: {
+      type: 'object',
+      title: 'Todoist sync',
+      description:
+        'Add a Todoist task when a task becomes due soon or overdue, and log the maintenance when that Todoist task is completed. Connect Todoist and pick the destination project in the webapp (Settings page); each equipment gets its own section.',
+      properties: {
+        pollIntervalMinutes: {
+          type: 'number',
+          title: 'Check Todoist for completed tasks every (minutes)',
+          minimum: 1,
+          default: DEFAULT_TODOIST_OPTIONS.pollIntervalMinutes,
+        },
+        language: {
+          type: 'string',
+          title: 'Language of the Todoist task descriptions',
+          enum: ['en', 'fr'],
+          default: DEFAULT_TODOIST_OPTIONS.language,
+        },
+        baseUrl: {
+          type: 'string',
+          title: 'SignalK server base URL',
+          description:
+            'Used to link each Todoist task back to the task in the webapp, e.g. https://boat.local:3443. Leave blank to omit the link.',
+          default: DEFAULT_TODOIST_OPTIONS.baseUrl,
+        },
+      },
+    },
   },
 };
 
-/** react-jsonschema-form hints (SignalK admin UI): mask the SMTP password. */
+/** react-jsonschema-form hints (SignalK admin UI): mask the secrets. */
 export const uiSchema = {
   email: {
     smtpPassword: { 'ui:widget': 'password' },
