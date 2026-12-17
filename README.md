@@ -139,7 +139,9 @@ anything.
 ## REST API
 
 Mounted at `/plugins/signalk-advanced-maintenance-tracker/api` (access controlled by
-the SignalK server — currently admin):
+the SignalK server: `GET` routes are `readonly`, task/log/equipment writes are
+`readwrite`, and deletes plus Todoist configuration stay admin-only; servers
+without `router.access()` keep every route admin-only):
 
 - `GET/POST /tasks`, `GET/PUT/DELETE /tasks/:slug`
 - `GET/POST /tasks/:slug/logs` (POST = mark complete)
