@@ -9,6 +9,7 @@ import { NotificationManager } from './signalk/notifications';
 import { PathPublisher } from './signalk/paths';
 import { RuntimeManager } from './signalk/runtime';
 import { mountApi, Services } from './api/router';
+import { withRouteAccess } from './api/routeAccess';
 import { StowageClient } from './stowage/client';
 import { TodoistRepo } from './db/todoist.repo';
 import { TodoistSync } from './todoist/sync';
@@ -140,7 +141,9 @@ export = function (app: any) {
 
     registerWithRouter(router: Router) {
       // May be called before start(); handlers respond 503 until started.
-      mountApi(router, () => services);
+      // withRouteAccess registers each route at its Signal K access level and
+      // falls back to the plain router on servers without router.access().
+      mountApi(withRouteAccess(router), () => services);
     },
   };
 

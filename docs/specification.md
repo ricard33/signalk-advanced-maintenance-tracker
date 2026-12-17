@@ -750,8 +750,8 @@ with no post-Chromium-69 runtime-API dependencies (§7.9).
   error normalization. It sends `credentials: 'same-origin'` so the SignalK session
   cookie rides along (§7.7). On any `401`/`403` it marks the session logged-out and
   prompts re-login (a toast + `openLoginModal()`, §7.2/§7.7) — covering both an
-  expired session on a write and (given today's admin-only API) reads made while
-  logged out.
+  expired session on a write and (on servers without per-route access) reads made
+  while logged out.
 - A `createResource(key, fetcher, { refetchInterval })` helper returns a signal of
   `{ data, error, loading }`, dedupes by `key`, and (when an interval is set) polls
   via a single shared `setInterval` while at least one component is subscribed. Hooks
@@ -806,11 +806,11 @@ sent automatically with every subsequent request (API calls and loginStatus/logo
 > deployment is found where the cookie isn't usable, the returned `token` can be
 > stored and attached as `Authorization: Bearer <token>` — the spec supports both.)
 
-> **Current-server caveat:** today SignalK requires _admin_ credentials for **all**
-> plugin API routes, so in practice a user must log in (as admin) to load _any_
-> data. The logged-out read-only experience becomes real once SignalK enforces
-> per-route permission levels (§9); the gating above is already written for that
-> future and needs no change when it lands.
+> **Access-level note:** the plugin declares a per-route level through SignalK's
+> `router.access()` (§9): reads are `readonly`, writes `readwrite`, deletes and
+> Todoist configuration admin-only. Servers that predate `router.access()` still
+> require _admin_ for every route, so there a user must log in (as admin) to load
+> _any_ data. The gating above needs no change either way.
 
 ### 7.8 Markdown rendering & safety
 
@@ -968,10 +968,12 @@ string } }` with appropriate HTTP status codes. List endpoints return
 
 **Access control:** enforced by SignalK, not the plugin. Requests carry the
 server's session (cookie or bearer token); SignalK decides who may reach these
-routes and returns `401`/`403` itself. Today that means _admin_ is required for
-all routes below; a future SignalK release will let the plugin declare a
-per-route permission level (read for `GET`, write for mutations). The handlers
-assume authorization has already passed and never re-check it (§9).
+routes and returns `401`/`403` itself. The plugin declares a level per route via
+`router.access()` (§9): `GET` routes are `readonly`, creating/editing tasks, logs
+and equipment (including completing a task) is `readwrite`, and deletes plus the
+Todoist token/project configuration are admin-only. On servers without
+`router.access()`, all routes stay admin-only. The handlers assume authorization
+has already passed and never re-check it (§9).
 
 ### 8.1 Tasks
 
@@ -1202,14 +1204,21 @@ See §7.7 for the frontend flow and §9 for how these gate the plugin's own rout
 **The plugin builds no authorization of its own.** Access control is entirely the
 SignalK server's responsibility:
 
-- **Today:** SignalK requires _admin_ credentials for every route registered via
-  `registerWithRouter`. So all plugin endpoints (reads included) are admin-only,
-  enforced by the server before a request ever reaches a handler.
-- **Future:** a planned SignalK release lets a plugin declare the required
-  permission level per route (read for `GET`, write for mutations); SignalK will
-  enforce it and the logged-out read-only experience (§7.7) becomes real. This is
-  expected to need only a small route-annotation change here, not a new auth
-  layer.
+- SignalK requires _admin_ credentials for every route registered directly on
+  the plugin router. Routes registered through `router.access('readonly' |
+  'readwrite')` are opened to lower user levels, and SignalK enforces the level
+  before a request ever reaches a handler.
+- `mountApi` keeps registering routes on the router it is given;
+  `withRouteAccess` (`src/api/routeAccess.ts`) wraps the plugin router so each
+  route goes to the right level:
+  - **`readonly`:** every `GET` route (tasks, logs, equipment, tags, health,
+    Todoist status and projects).
+  - **`readwrite`:** creating and editing tasks, logs and equipment, completing
+    a task (`POST /api/tasks/:slug/logs`), and triggering a Todoist sync.
+  - **`admin`:** all deletes, plus the Todoist token and project configuration
+    (`PUT/DELETE /api/todoist/token`, `PUT /api/todoist/project`).
+- On SignalK servers without `router.access()`, the plain router is used, so
+  every route stays admin-only as before.
 
 Consequently the route handlers assume authorization has already passed and never
 re-check it — no `requireWrite`, no permission logic in the plugin.
@@ -1439,10 +1448,11 @@ These were open during drafting and are now settled:
   both `/signalk-advanced-maintenance-tracker/` and `…/index.html`; a hash router needs no
   server-side SPA fallback. (§7.1)
 - **Access control:** owned entirely by SignalK — the plugin builds no authz.
-  Today all plugin routes are admin-only; a future SignalK release adds per-route
-  permission levels. The webapp does login/logout/loginStatus against SignalK's
-  native `/signalk/v1/auth/*` endpoints and gates its editing UI on the logged-in
-  state. (§7.7, §8.6, §9)
+  Routes declare their permission level via `router.access()` (`readonly` reads,
+  `readwrite` writes, admin-only deletes and Todoist configuration) and stay
+  admin-only on servers without it. The webapp does login/logout/loginStatus
+  against SignalK's native `/signalk/v1/auth/*` endpoints and gates its editing UI
+  on the logged-in state. (§7.7, §8.6, §9)
 - **Principal accessor:** a build-time detail only, used solely to stamp
   `logged_by`. The exact `req` field is confirmed against the running server and
   isolated behind `getRequestUser(req)`. (§9.1)
